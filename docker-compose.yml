@@ -1,0 +1,11 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: tcr
+      POSTGRES_PASSWORD: tcr_dev_password
+      POSTGRES_DB: tucasaresuelta
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+volumes:
+  pgdata:

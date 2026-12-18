@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role { CLIENT COMPANY ADMIN }
+enum CompanyStatus { PENDING APPROVED SUSPENDED }
+enum RequestStatus { NEW ANSWERED ACCEPTED DONE CANCELLED }
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  name          String
+  role          Role     @default(CLIENT)
+  emailVerified Boolean  @default(false)
+  failedLogins  Int      @default(0)
+  lockedUntil   DateTime?
+  createdAt     DateTime @default(now())
+  company       Company?
+  tokens        RefreshToken[]
+  requests      ContactRequest[]
+  reviews       Review[]
+  ratingsReceived ClientRating[]
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  revoked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+// Escalable: hoy solo Cantabria; mañana más regiones o países.
+model Region {
+  id             String @id @default(cuid())
+  name           String
+  slug           String @unique
+  country        String @default("ES")
+  municipalities Municipality[]
+}
+
+model Municipality {
+  id        String @id @default(cuid())
+  name      String
+  slug      String @unique
+  regionId  String
+  region    Region @relation(fields: [regionId], references: [id])
+  companies Company[]
+}
+
+model Category {
+  id       String @id @default(cuid())
+  name     String
+  slug     String @unique
+  keywords String @default("")
+  services Service[]
+}
+
+model Service {
+  id         String @id @default(cuid())
+  name       String
+  slug       String @unique
+  keywords   String @default("")
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+  companies  Company[]
+}
+
+model Company {
+  id             String   @id @default(cuid())
+  userId         String?  @unique
+  slug           String   @unique
+  name           String
+  description    String   @default("")
+  phone          String?
+  whatsapp       String?
+  municipalityId String?
+  status         CompanyStatus @default(PENDING)
+  verified       Boolean  @default(false)
+  ratingAvg      Float    @default(0)
+  ratingCount    Int      @default(0)
+  createdAt      DateTime @default(now())
+  user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  municipality   Municipality? @relation(fields: [municipalityId], references: [id])
+  services       Service[]
+  requests       ContactRequest[]
+  reviews        Review[]
+  clientRatings  ClientRating[]
+  @@index([status, ratingAvg])
+}
+
+// Fase 3: solicitudes, reseñas de clientes a empresas y valoración de empresas a clientes.
+model ContactRequest {
+  id        String   @id @default(cuid())
+  companyId String
+  clientId  String
+  message   String
+  urgency   String   @default("normal")
+  status    RequestStatus @default(NEW)
+  createdAt DateTime @default(now())
+  company   Company  @relation(fields: [companyId], references: [id])
+  client    User     @relation(fields: [clientId], references: [id])
+  review    Review?
+  clientRating ClientRating?
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  companyId   String
+  clientId    String
+  requestId   String?  @unique
+  rating      Int
+  quality     Int?
+  punctuality Int?
+  price       Int?
+  comment     String   @default("")
+  reply       String?
+  createdAt   DateTime @default(now())
+  company     Company  @relation(fields: [companyId], references: [id])
+  client      User     @relation(fields: [clientId], references: [id])
+  request     ContactRequest? @relation(fields: [requestId], references: [id])
+}
+
+model ClientRating {
+  id        String   @id @default(cuid())
+  companyId String
+  clientId  String
+  requestId String?  @unique
+  rating    Int
+  comment   String   @default("")
+  createdAt DateTime @default(now())
+  company   Company  @relation(fields: [companyId], references: [id])
+  client    User     @relation(fields: [clientId], references: [id])
+  request   ContactRequest? @relation(fields: [requestId], references: [id])
+}
